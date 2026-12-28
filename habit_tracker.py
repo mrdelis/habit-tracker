@@ -5,7 +5,7 @@ import argparse
 import json
 import os
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 
@@ -82,6 +82,19 @@ def complete_habit(path, habit_id, completed_on=None):
     return habit, True
 
 
+def current_streak(completions, today=None):
+    completion_dates = {date.fromisoformat(day) for day in completions}
+    current_day = today or date.today()
+    if current_day not in completion_dates:
+        current_day -= timedelta(days=1)
+
+    streak = 0
+    while current_day in completion_dates:
+        streak += 1
+        current_day -= timedelta(days=1)
+    return streak
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description="Track daily habits in a JSON file.")
     parser.add_argument(
@@ -124,7 +137,11 @@ def main(argv=None):
                 today = date.today().isoformat()
                 for habit in habits:
                     status = "done today" if today in habit["completions"] else "not done today"
-                    print(f"{habit['id']}. {habit['name']} - {status}")
+                    streak = current_streak(habit["completions"])
+                    print(
+                        f"{habit['id']}. {habit['name']} - {status} - "
+                        f"{streak}-day streak"
+                    )
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
