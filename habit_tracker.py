@@ -5,8 +5,18 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 from datetime import date, datetime, timedelta
 from pathlib import Path
+
+
+def _is_valid_completion_date(day):
+    if not isinstance(day, str):
+        return False
+    try:
+        return date.fromisoformat(day).isoformat() == day
+    except ValueError:
+        return False
 
 
 def load_habits(path):
@@ -21,6 +31,7 @@ def load_habits(path):
     if not isinstance(data, dict) or not isinstance(data.get("habits"), list):
         raise ValueError(f"{path} must contain a JSON object with a 'habits' list")
 
+    habit_ids = set()
     for habit in data["habits"]:
         if (
             not isinstance(habit, dict)
@@ -33,19 +44,37 @@ def load_habits(path):
         ):
             raise ValueError(f"{path} contains a habit with an invalid format")
 
+        if habit["id"] in habit_ids:
+            raise ValueError(f"{path} contains duplicate habit ID {habit['id']}")
+        habit_ids.add(habit["id"])
+
+        if not all(_is_valid_completion_date(day) for day in habit["completions"]):
+            raise ValueError(
+                f"{path} contains a habit with an invalid completion date"
+            )
+
     return data["habits"]
 
 
 def save_habits(path, habits):
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary_path = path.with_name(path.name + ".tmp")
+    temporary_path = None
     try:
-        with temporary_path.open("w", encoding="utf-8", newline="\n") as file:
+        with tempfile.NamedTemporaryFile(
+            "w",
+            encoding="utf-8",
+            newline="\n",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as file:
+            temporary_path = Path(file.name)
             json.dump({"habits": habits}, file, indent=2, ensure_ascii=False)
             file.write("\n")
         os.replace(temporary_path, path)
     finally:
-        if temporary_path.exists():
+        if temporary_path is not None and temporary_path.exists():
             temporary_path.unlink()
 
 
@@ -73,7 +102,10 @@ def complete_habit(path, habit_id, completed_on=None):
     if habit is None:
         raise ValueError(f"no habit found with ID {habit_id}")
 
-    completed_on = completed_on or date.today().isoformat()
+    if completed_on is None:
+        completed_on = date.today().isoformat()
+    if not _is_valid_completion_date(completed_on):
+        raise ValueError("completion date must be a valid YYYY-MM-DD date")
     if completed_on in habit["completions"]:
         return habit, False
 

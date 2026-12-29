@@ -6,7 +6,115 @@ import unittest
 from datetime import date, timedelta
 from pathlib import Path
 
-from habit_tracker import current_streak, main
+from habit_tracker import (
+    add_habit,
+    complete_habit,
+    current_streak,
+    load_habits,
+    main,
+)
+
+
+class HabitDataTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.data_path = Path(self.directory.name) / "habits.json"
+
+    def write_habits(self, habits):
+        self.data_path.write_text(
+            json.dumps({"habits": habits}),
+            encoding="utf-8",
+        )
+
+    def test_add_habit_strips_name_and_assigns_next_id(self):
+        first = add_habit(self.data_path, "  Read  ")
+        second = add_habit(self.data_path, "Walk")
+
+        self.assertEqual(first["name"], "Read")
+        self.assertEqual(first["id"], 1)
+        self.assertEqual(second["id"], 2)
+        self.assertEqual(load_habits(self.data_path), [first, second])
+
+    def test_add_habit_rejects_empty_name(self):
+        with self.assertRaisesRegex(ValueError, "cannot be empty"):
+            add_habit(self.data_path, "  ")
+
+    def test_complete_habit_records_date_and_is_idempotent(self):
+        habit = add_habit(self.data_path, "Read")
+
+        completed_habit, newly_completed = complete_habit(
+            self.data_path,
+            habit["id"],
+            "2026-12-28",
+        )
+        duplicate_habit, duplicate_was_new = complete_habit(
+            self.data_path,
+            habit["id"],
+            "2026-12-28",
+        )
+
+        self.assertTrue(newly_completed)
+        self.assertFalse(duplicate_was_new)
+        self.assertEqual(completed_habit["completions"], ["2026-12-28"])
+        self.assertEqual(duplicate_habit["completions"], ["2026-12-28"])
+
+    def test_complete_habit_rejects_unknown_id(self):
+        with self.assertRaisesRegex(ValueError, "no habit found"):
+            complete_habit(self.data_path, 1, "2026-12-28")
+
+    def test_complete_habit_rejects_invalid_or_noncanonical_date(self):
+        habit = add_habit(self.data_path, "Read")
+
+        for invalid_date in ("", "2026-02-30", "20261228", "not-a-date"):
+            with self.subTest(invalid_date=invalid_date):
+                with self.assertRaisesRegex(ValueError, "YYYY-MM-DD"):
+                    complete_habit(self.data_path, habit["id"], invalid_date)
+
+    def test_load_habits_rejects_corrupt_json(self):
+        self.data_path.write_text('{"habits": [', encoding="utf-8")
+
+        with self.assertRaisesRegex(ValueError, "not valid JSON"):
+            load_habits(self.data_path)
+
+    def test_load_habits_rejects_invalid_completion_dates(self):
+        self.write_habits(
+            [
+                {
+                    "id": 1,
+                    "name": "Read",
+                    "created_at": "2026-12-28",
+                    "completions": ["2026-02-30"],
+                }
+            ]
+        )
+
+        with self.assertRaisesRegex(ValueError, "invalid completion date"):
+            load_habits(self.data_path)
+
+    def test_load_habits_rejects_duplicate_ids(self):
+        habit = {
+            "id": 1,
+            "name": "Read",
+            "created_at": "2026-12-28",
+            "completions": [],
+        }
+        self.write_habits([habit, dict(habit, name="Walk")])
+
+        with self.assertRaisesRegex(ValueError, "duplicate habit ID 1"):
+            load_habits(self.data_path)
+
+    def test_add_reports_corrupt_json_without_overwriting(self):
+        corrupt_data = '{"habits": ['
+        self.data_path.write_text(corrupt_data, encoding="utf-8")
+        errors = io.StringIO()
+
+        with contextlib.redirect_stderr(errors):
+            result = main(["--data", str(self.data_path), "add", "Read"])
+
+        self.assertEqual(result, 1)
+        self.assertIn("not valid JSON", errors.getvalue())
+        self.assertEqual(self.data_path.read_text(encoding="utf-8"), corrupt_data)
 
 
 class CurrentStreakTests(unittest.TestCase):
