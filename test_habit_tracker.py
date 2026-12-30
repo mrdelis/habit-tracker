@@ -10,6 +10,7 @@ from habit_tracker import (
     add_habit,
     complete_habit,
     current_streak,
+    format_weekly_history,
     load_habits,
     main,
 )
@@ -161,6 +162,56 @@ class CurrentStreakTests(unittest.TestCase):
 
         self.assertEqual(result, 0)
         self.assertIn("1. Read - done today - 2-day streak", output.getvalue())
+
+
+class WeeklyHistoryTests(unittest.TestCase):
+    def test_weekly_history_shows_seven_days_and_completion_marks(self):
+        habit = {
+            "id": 1,
+            "name": "Read",
+            "completions": ["2026-12-21", "2026-12-22", "2026-12-25", "2026-12-28"],
+        }
+
+        output = format_weekly_history([habit], today=date(2026, 12, 28))
+
+        lines = output.splitlines()
+        self.assertEqual(
+            lines[0],
+            "Weekly history: 2026-12-22 through 2026-12-28",
+        )
+        self.assertIn("Tue 12-22", lines[1])
+        self.assertIn("Mon 12-28", lines[1])
+        self.assertEqual(
+            lines[2].split()[2:],
+            ["X", "-", "-", "X", "-", "-", "X"],
+        )
+
+    def test_history_command_displays_weekly_history(self):
+        today = date.today()
+        habit = {
+            "id": 1,
+            "name": "Read",
+            "created_at": today.isoformat(),
+            "completions": [today.isoformat()],
+        }
+
+        with tempfile.TemporaryDirectory() as directory:
+            data_path = Path(directory) / "habits.json"
+            data_path.write_text(
+                json.dumps({"habits": [habit]}),
+                encoding="utf-8",
+            )
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                result = main(["--data", str(data_path), "history"])
+
+        self.assertEqual(result, 0)
+        self.assertIn(
+            f"Weekly history: {(today - timedelta(days=6)).isoformat()} through {today.isoformat()}",
+            output.getvalue(),
+        )
+        self.assertIn("1. Read", output.getvalue())
+        self.assertIn("X", output.getvalue())
 
 
 if __name__ == "__main__":

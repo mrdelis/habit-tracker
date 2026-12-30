@@ -127,6 +127,34 @@ def current_streak(completions, today=None):
     return streak
 
 
+def format_weekly_history(habits, today=None):
+    today = today or date.today()
+    days = [today - timedelta(days=offset) for offset in reversed(range(7))]
+    labels = [f"{habit['id']}. {habit['name']}" for habit in habits]
+    label_width = max([len("Habit"), *(len(label) for label in labels)])
+    weekdays = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    columns = [
+        f"{weekdays[day.weekday()]} {day:%m-%d}"
+        for day in days
+    ]
+    lines = [
+        f"Weekly history: {days[0].isoformat()} through {days[-1].isoformat()}",
+        "  ".join([f"{'Habit':<{label_width}}", *(f"{column:>9}" for column in columns)]),
+    ]
+
+    for habit, label in zip(habits, labels):
+        completions = set(habit["completions"])
+        marks = [
+            "X" if day.isoformat() in completions else "-"
+            for day in days
+        ]
+        lines.append(
+            "  ".join([f"{label:<{label_width}}", *(f"{mark:>9}" for mark in marks)])
+        )
+
+    return "\n".join(lines)
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description="Track daily habits in a JSON file.")
     parser.add_argument(
@@ -144,6 +172,7 @@ def build_parser():
     complete_parser.add_argument("id", type=int, help="habit ID")
 
     commands.add_parser("list", help="list habits and today's completion status")
+    commands.add_parser("history", help="show completion history for the last seven days")
     return parser
 
 
@@ -161,6 +190,12 @@ def main(argv=None):
                 print(f"Completed today: {habit['name']}")
             else:
                 print(f"Already completed today: {habit['name']}")
+        elif args.command == "history":
+            habits = load_habits(args.data)
+            if not habits:
+                print("No habits yet. Add one with: habit_tracker.py add \"Habit name\"")
+            else:
+                print(format_weekly_history(habits))
         else:
             habits = load_habits(args.data)
             if not habits:
