@@ -20,7 +20,11 @@ Add a habit, mark it complete, and list your habits:
 python habit_tracker.py add "Read"
 python habit_tracker.py complete 1
 python habit_tracker.py list
+python habit_tracker.py history
 ```
+
+The `history` command shows each habit's completion marks for today and the previous
+six calendar days. `X` means completed and `-` means not completed.
 
 By default, data is stored in `habits.json` in the current working directory. To use
 another file, pass `--data` before the command:
