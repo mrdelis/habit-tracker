@@ -6,28 +6,24 @@ A small command-line habit tracker that stores habits and daily completions in a
 
 Requires Python 3.7 or later. No third-party packages are needed.
 
-Run the script from the repository directory:
-
-```sh
-python habit_tracker.py --help
-```
-
 ## Usage
 
-Add a habit, mark it complete, and list your habits:
+Run commands from the repository directory. Add a habit, mark it complete by ID,
+and list your habits:
 
 ```sh
 python habit_tracker.py add "Read"
 python habit_tracker.py complete 1
 python habit_tracker.py list
 python habit_tracker.py history
+python habit_tracker.py --help
 ```
 
 The `history` command shows each habit's completion marks for today and the previous
 six calendar days. `X` means completed and `-` means not completed.
 
 By default, data is stored in `habits.json` in the current working directory. To use
-another file, pass `--data` before the command:
+another file, pass `--data` before the command. This option works with each command:
 
 ```sh
 python habit_tracker.py --data my-habits.json add "Walk"
