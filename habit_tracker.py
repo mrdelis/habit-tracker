@@ -168,8 +168,12 @@ def build_parser():
     add_parser = commands.add_parser("add", help="add a habit")
     add_parser.add_argument("name", help="habit name")
 
-    complete_parser = commands.add_parser("complete", help="mark a habit complete today")
+    complete_parser = commands.add_parser("complete", help="mark a habit complete")
     complete_parser.add_argument("id", type=int, help="habit ID")
+    complete_parser.add_argument(
+        "--date",
+        help="completion date in YYYY-MM-DD format (default: today)",
+    )
 
     commands.add_parser("list", help="list habits and today's completion status")
     commands.add_parser("history", help="show completion history for the last seven days")
@@ -185,11 +189,22 @@ def main(argv=None):
             habit = add_habit(args.data, args.name)
             print(f"Added habit {habit['id']}: {habit['name']}")
         elif args.command == "complete":
-            habit, newly_completed = complete_habit(args.data, args.id)
+            today = date.today().isoformat()
+            completed_on = args.date or today
+            habit, newly_completed = complete_habit(
+                args.data,
+                args.id,
+                completed_on,
+            )
+            date_label = (
+                "today"
+                if completed_on == today
+                else f"on {completed_on}"
+            )
             if newly_completed:
-                print(f"Completed today: {habit['name']}")
+                print(f"Completed {date_label}: {habit['name']}")
             else:
-                print(f"Already completed today: {habit['name']}")
+                print(f"Already completed {date_label}: {habit['name']}")
         elif args.command == "history":
             habits = load_habits(args.data)
             if not habits:

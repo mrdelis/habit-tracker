@@ -14,10 +14,14 @@ and list your habits:
 ```sh
 python habit_tracker.py add "Read"
 python habit_tracker.py complete 1
+python habit_tracker.py complete 1 --date 2026-12-28
 python habit_tracker.py list
 python habit_tracker.py history
 python habit_tracker.py --help
 ```
+
+`complete` marks a habit complete today by default. To record a completion for a
+different date, pass `--date YYYY-MM-DD`.
 
 The `history` command shows each habit's completion marks for today and the previous
 six calendar days. `X` means completed and `-` means not completed.

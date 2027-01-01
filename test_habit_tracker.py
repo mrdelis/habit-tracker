@@ -60,6 +60,17 @@ class HabitDataTests(unittest.TestCase):
         self.assertEqual(completed_habit["completions"], ["2026-12-28"])
         self.assertEqual(duplicate_habit["completions"], ["2026-12-28"])
 
+    def test_complete_habit_defaults_to_today(self):
+        habit = add_habit(self.data_path, "Read")
+
+        completed_habit, newly_completed = complete_habit(
+            self.data_path,
+            habit["id"],
+        )
+
+        self.assertTrue(newly_completed)
+        self.assertEqual(completed_habit["completions"], [date.today().isoformat()])
+
     def test_complete_habit_rejects_unknown_id(self):
         with self.assertRaisesRegex(ValueError, "no habit found"):
             complete_habit(self.data_path, 1, "2026-12-28")
@@ -116,6 +127,60 @@ class HabitDataTests(unittest.TestCase):
         self.assertEqual(result, 1)
         self.assertIn("not valid JSON", errors.getvalue())
         self.assertEqual(self.data_path.read_text(encoding="utf-8"), corrupt_data)
+
+    def test_complete_command_accepts_date_and_reports_it(self):
+        habit = add_habit(self.data_path, "Read")
+        output = io.StringIO()
+
+        with contextlib.redirect_stdout(output):
+            result = main(
+                [
+                    "--data",
+                    str(self.data_path),
+                    "complete",
+                    str(habit["id"]),
+                    "--date",
+                    "2026-12-28",
+                ]
+            )
+
+        self.assertEqual(result, 0)
+        self.assertEqual(output.getvalue(), "Completed on 2026-12-28: Read\n")
+        self.assertEqual(load_habits(self.data_path)[0]["completions"], ["2026-12-28"])
+
+    def test_complete_command_defaults_to_today(self):
+        habit = add_habit(self.data_path, "Read")
+        output = io.StringIO()
+
+        with contextlib.redirect_stdout(output):
+            result = main(["--data", str(self.data_path), "complete", str(habit["id"])])
+
+        self.assertEqual(result, 0)
+        self.assertEqual(output.getvalue(), "Completed today: Read\n")
+        self.assertEqual(
+            load_habits(self.data_path)[0]["completions"],
+            [date.today().isoformat()],
+        )
+
+    def test_complete_command_reports_duplicate_backdated_completion(self):
+        habit = add_habit(self.data_path, "Read")
+        complete_habit(self.data_path, habit["id"], "2026-12-28")
+        output = io.StringIO()
+
+        with contextlib.redirect_stdout(output):
+            result = main(
+                [
+                    "--data",
+                    str(self.data_path),
+                    "complete",
+                    str(habit["id"]),
+                    "--date",
+                    "2026-12-28",
+                ]
+            )
+
+        self.assertEqual(result, 0)
+        self.assertEqual(output.getvalue(), "Already completed on 2026-12-28: Read\n")
 
 
 class CurrentStreakTests(unittest.TestCase):
